@@ -18,6 +18,19 @@ public:
 
   explicit PhiloxRNG(uint64_t seed) { set_seed(seed); }
 
+  /// Stream `stream` of the key `seed`. The stream number occupies the upper
+  /// half of the 128-bit counter, so the streams of one key never overlap
+  /// (each is 2^64 blocks of four numbers long), and the streams of different
+  /// keys differ. With one stream per particle and the particle index as the
+  /// stream number, the numbers of a particle do not depend on the thread
+  /// that draws them (viennaray::launchParticles). The constructor sets both
+  /// key and counter.
+  PhiloxRNG(uint64_t seed, uint64_t stream) noexcept {
+    set_seed(seed);
+    counter[2] = static_cast<uint32_t>(stream);
+    counter[3] = static_cast<uint32_t>(stream >> 32);
+  }
+
   void set_seed(uint64_t seed) noexcept {
     counter = {0, 0, 0, 0};
     key = {static_cast<uint32_t>(seed), static_cast<uint32_t>(seed >> 32)};

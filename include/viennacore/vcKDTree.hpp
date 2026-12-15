@@ -151,17 +151,19 @@ public:
     if (!rootNode || radiusSquared < 0 || std::isnan(radiusSquared))
       return {};
 
-    auto queue = ClampedPQueue<NumericType, Node *>(radiusSquared);
-    traverseDown(rootNode, queue, x);
+    // The points within the radius in the order of the traversal, sorted
+    // stably by squared distance: the order a ClampedPQueue (a std::multimap,
+    // which keeps equal keys in insertion order) returns, without a heap node
+    // per point and the rebalancing of the map.
+    std::vector<std::pair<NumericType, Node *>> found;
+    traverseRadius(rootNode, found, x, radiusSquared);
+    std::stable_sort(found.begin(), found.end(),
+                     [](const auto &a, const auto &b) { return a.first < b.first; });
 
     auto result = std::vector<std::pair<SizeType, NumericType>>();
-    result.reserve(queue.size());
-
-    while (!queue.empty()) {
-      const auto squaredDistance = queue.best();
-      auto best = queue.dequeueBest();
-      result.emplace_back(best->index, squaredDistance);
-    }
+    result.reserve(found.size());
+    for (const auto &f : found)
+      result.emplace_back(f.second->index, f.first);
     return result;
   }
 
@@ -372,6 +374,41 @@ private:
         traverseDown(currentNode->right, queue, x);
       else
         traverseDown(currentNode->left, queue, x);
+    }
+  }
+
+  // The radius search of traverseDown with a ClampedPQueue, into a plain
+  // vector: the same nodes visited in the same order, a node kept where the
+  // queue keeps it (its squared distance not beyond the squared radius).
+  void traverseRadius(Node *currentNode,
+                      std::vector<std::pair<NumericType, Node *>> &found,
+                      const ValueType &x, const NumericType radiusSquared) const {
+    if (currentNode == nullptr)
+      return;
+
+    int axis = currentNode->axis;
+
+    const auto squaredDistance = SquaredDistance(x, currentNode->value);
+    if (!(radiusSquared < squaredDistance))
+      found.emplace_back(squaredDistance, currentNode);
+
+    bool isLeft;
+    if (x[axis] < currentNode->value[axis]) {
+      traverseRadius(currentNode->left, found, x, radiusSquared);
+      isLeft = true;
+    } else {
+      traverseRadius(currentNode->right, found, x, radiusSquared);
+      isLeft = false;
+    }
+
+    auto distanceToHyperplane =
+        scalingFactors[axis] * std::abs(x[axis] - currentNode->value[axis]);
+    distanceToHyperplane *= distanceToHyperplane;
+    if (distanceToHyperplane <= radiusSquared) {
+      if (isLeft)
+        traverseRadius(currentNode->right, found, x, radiusSquared);
+      else
+        traverseRadius(currentNode->left, found, x, radiusSquared);
     }
   }
 

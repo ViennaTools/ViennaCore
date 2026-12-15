@@ -3,7 +3,9 @@
 #include "vcPhiloxRNG.hpp"
 #include "vcUtil.hpp"
 
+#include <cstdint>
 #include <random>
+#include <type_traits>
 
 #ifdef VIENNACORE_COMPILE_GPU
 #include <curand.h>
@@ -54,6 +56,37 @@ public:
   ValueType operator[](size_t i) const { return numbers_[i]; }
   ValueType &operator[](size_t i) { return numbers_[i]; }
 };
+
+/// The splitmix64 finalizer: a 64-bit key mixed into a well spread one.
+inline uint64_t splitmix64(uint64_t x) {
+  x += 0x9E3779B97F4A7C15ull;
+  x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
+  x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
+  return x ^ (x >> 31);
+}
+
+/// A uniform number in [0, 1) that depends on three keys alone, for draws
+/// that must not depend on their order or on the thread that makes them (one
+/// number per cell and pass, for example) and need no generator state. The
+/// keys are mixed in turn by splitmix64, and the upper 53 bits of the result
+/// form the number.
+inline double keyedUniform(uint64_t seed, uint64_t a, uint64_t b) {
+  const uint64_t h = splitmix64(splitmix64(splitmix64(seed) ^ a) ^ b);
+  return static_cast<double>(h >> 11) * 0x1.0p-53;
+}
+
+/// The generator of stream `stream` of the key `seed`, one per particle in
+/// viennaray::launchParticles. For Philox, the default RNG, this is the
+/// stream PhiloxRNG(seed, stream) of the key, and streams never overlap. Any
+/// other generator is seeded with a mix of the two keys, which separates the
+/// streams only statistically.
+template <class Rng> Rng streamRNG(uint64_t seed, uint64_t stream) {
+  if constexpr (std::is_same_v<Rng, PhiloxRNG>)
+    return PhiloxRNG(seed, stream);
+  else
+    return Rng(static_cast<typename Rng::result_type>(
+        splitmix64(splitmix64(seed) ^ stream)));
+}
 
 // tiny encryption algorithm
 template <unsigned int N>

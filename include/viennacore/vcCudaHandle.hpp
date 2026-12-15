@@ -38,6 +38,12 @@ struct CudaHandle {
   decltype(&::cuMemcpyDtoH) cuMemcpyDtoH_ = &cuMemcpyDtoH;
   decltype(&::cuMemFree) cuMemFree_ = &cuMemFree;
   decltype(&::cuLaunchKernel) cuLaunchKernel_ = &cuLaunchKernel;
+  // page-locked host memory and copies queued on a stream
+  decltype(&::cuMemAllocHost) cuMemAllocHost_ = &cuMemAllocHost;
+  decltype(&::cuMemFreeHost) cuMemFreeHost_ = &cuMemFreeHost;
+  decltype(&::cuMemcpyHtoDAsync) cuMemcpyHtoDAsync_ = &cuMemcpyHtoDAsync;
+  decltype(&::cuMemcpyDtoHAsync) cuMemcpyDtoHAsync_ = &cuMemcpyDtoHAsync;
+  decltype(&::cuMemsetD8Async) cuMemsetD8Async_ = &cuMemsetD8Async;
 
   CUresult createContext(CUcontext *ctx, unsigned int flags, CUdevice dev) {
 #if CUDA_VERSION >= 13010
@@ -95,6 +101,12 @@ struct CudaHandle {
   decltype(&::cuMemcpyDtoH) cuMemcpyDtoH_ = nullptr;
   decltype(&::cuMemFree) cuMemFree_ = nullptr;
   decltype(&::cuLaunchKernel) cuLaunchKernel_ = nullptr;
+  // page-locked host memory and copies queued on a stream
+  decltype(&::cuMemAllocHost) cuMemAllocHost_ = nullptr;
+  decltype(&::cuMemFreeHost) cuMemFreeHost_ = nullptr;
+  decltype(&::cuMemcpyHtoDAsync) cuMemcpyHtoDAsync_ = nullptr;
+  decltype(&::cuMemcpyDtoHAsync) cuMemcpyDtoHAsync_ = nullptr;
+  decltype(&::cuMemsetD8Async) cuMemsetD8Async_ = nullptr;
 
   CudaHandle(int version = CUDA_VERSION) : cuda_version(version) {
 #ifdef VIENNACORE_FORCE_NOLOAD_CUDA
@@ -246,6 +258,11 @@ private:
     ok &= loadProc(cuMemcpyDtoH_, "cuMemcpyDtoH", cuda_version);
     ok &= loadProc(cuMemFree_, "cuMemFree", cuda_version);
     ok &= loadProc(cuLaunchKernel_, "cuLaunchKernel", cuda_version);
+    ok &= loadProc(cuMemAllocHost_, "cuMemAllocHost", cuda_version);
+    ok &= loadProc(cuMemFreeHost_, "cuMemFreeHost", cuda_version);
+    ok &= loadProc(cuMemcpyHtoDAsync_, "cuMemcpyHtoDAsync", cuda_version);
+    ok &= loadProc(cuMemcpyDtoHAsync_, "cuMemcpyDtoHAsync", cuda_version);
+    ok &= loadProc(cuMemsetD8Async_, "cuMemsetD8Async", cuda_version);
 
     return ok;
   }
